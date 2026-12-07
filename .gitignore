@@ -1,0 +1,18 @@
+# Java / Maven build output
+target/
+*.class
+*.log
+
+# STS / Eclipse / IntelliJ / VS Code
+.settings/
+.project
+.classpath
+.factorypath
+.springBeans
+.sts4-cache/
+.idea/
+.vscode/
+*.iml
+
+# secrets (never commit these)
+.env

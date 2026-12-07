@@ -1,0 +1,7 @@
+CREATE DATABASE userdb;
+CREATE DATABASE walletdb;
+CREATE DATABASE txndb;
+CREATE DATABASE frauddb;
+CREATE DATABASE paymentdb;
+CREATE DATABASE notificationdb;
+CREATE DATABASE auditdb;

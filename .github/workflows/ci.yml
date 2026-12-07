@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Build everything and run all the tests
+        run: mvn -B verify
+
+      - name: Keep the test reports if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: "**/target/surefire-reports"
+
+      - name: Keep the built jars for the next job
+        uses: actions/upload-artifact@v4
+        with:
+          name: jars
+          path: "*/target/*-0.0.1-SNAPSHOT.jar"
+          if-no-files-found: error
+
+  images:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - discovery-server
+          - api-gateway
+          - user-service
+          - wallet-service
+          - transaction-service
+          - fraud-service
+          - payment-service
+          - notification-service
+          - audit-service
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Get the jars built by the previous job
+        uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: .
+
+      - name: Lower-case the owner name (registry names must be lower case)
+        run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to the GitHub Container Registry
+        if: github.event_name == 'push'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the image (and push it when this is a push to main)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.ci
+          build-args: SERVICE=${{ matrix.service }}
+          push: ${{ github.event_name == 'push' }}
+          tags: |
+            ghcr.io/${{ env.OWNER }}/payflow-${{ matrix.service }}:latest
+            ghcr.io/${{ env.OWNER }}/payflow-${{ matrix.service }}:${{ github.sha }}

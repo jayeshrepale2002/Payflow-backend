@@ -1,0 +1,138 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  cloud:
+    gateway:
+      routes:
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 1
+                redis-rate-limiter.burstCapacity: 5
+                redis-rate-limiter.requestedTokens: 1
+        - id: wallet-service
+          uri: lb://wallet-service
+          predicates:
+            - Path=/api/wallet/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+        - id: transaction-service
+          uri: lb://transaction-service
+          predicates:
+            - Path=/api/transactions/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+        - id: admin-transactions
+          uri: lb://transaction-service
+          predicates:
+            - Path=/api/admin/transactions/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+        - id: admin-fraud-flags
+          uri: lb://fraud-service
+          predicates:
+            - Path=/api/admin/fraud-flags/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+        - id: admin-audit-logs
+          uri: lb://audit-service
+          predicates:
+            - Path=/api/admin/audit-logs/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                key-resolver: "#{@ipKeyResolver}"
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                redis-rate-limiter.requestedTokens: 1
+        - id: docs-user
+          uri: lb://user-service
+          predicates:
+            - Path=/docs/user/**
+          filters:
+            - StripPrefix=2
+        - id: docs-wallet
+          uri: lb://wallet-service
+          predicates:
+            - Path=/docs/wallet/**
+          filters:
+            - StripPrefix=2
+        - id: docs-transaction
+          uri: lb://transaction-service
+          predicates:
+            - Path=/docs/transaction/**
+          filters:
+            - StripPrefix=2
+        - id: docs-fraud
+          uri: lb://fraud-service
+          predicates:
+            - Path=/docs/fraud/**
+          filters:
+            - StripPrefix=2
+        - id: docs-audit
+          uri: lb://audit-service
+          predicates:
+            - Path=/docs/audit/**
+          filters:
+            - StripPrefix=2
+
+springdoc:
+  swagger-ui:
+    persist-authorization: true
+    urls:
+      - name: User Service
+        url: /docs/user/v3/api-docs
+      - name: Wallet Service
+        url: /docs/wallet/v3/api-docs
+      - name: Transaction Service
+        url: /docs/transaction/v3/api-docs
+      - name: Fraud Service
+        url: /docs/fraud/v3/api-docs
+      - name: Audit Service
+        url: /docs/audit/v3/api-docs
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true
+    ip-address: 127.0.0.1
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,gateway
